@@ -323,12 +323,19 @@
   }
 
   // 每个活动最多有一个待处理的转场，退出时取消，防止回调串到新一局。
-  function afterRound(callback, delay) {
+  function afterRound(callback, delay, finishSpeech = false) {
     clearTimeout(ui.transition);
-    ui.transition = setTimeout(() => {
+    const line = finishSpeech && SFX.currentLine;
+    const deadline = Date.now() + 6500;
+    const advance = () => {
+      if (line && SFX.currentLine === line && Date.now() < deadline) {
+        ui.transition = setTimeout(advance, 100);
+        return;
+      }
       ui.transition = null;
       callback();
-    }, delay);
+    };
+    ui.transition = setTimeout(advance, delay);
   }
 
   function clearInteractiveOverlay() {
@@ -860,7 +867,7 @@
             renderStageFriends();
             setupHideRound();
           }
-        }, 1050);
+        }, 1050, true);
       }
     } else {
       SFX.playGentleTry();
@@ -952,7 +959,7 @@
       } else {
         afterRound(() => {
           if (ui.activity === 'snack') nextSnackOrder();
-        }, 950);
+        }, 950, true);
       }
     } else {
       SFX.playGentleTry();
@@ -1042,7 +1049,7 @@
     setSpeech('叮铃铃～大一班数学课开始啦！看图数一数，算算 10 以内加减法！', { speak: false });
     els.stageHint.textContent = '🔢 算对 5 道数学题，就能拿小红花大礼包哦！';
     renderMathPanel();
-    SFX.speak(`大一班数学课开始啦！${ui.mathLesson.question.spoken}`);
+    SFX.speak('大一班数学课开始啦！', ui.mathLesson.question.spoken);
   }
 
   function renderMathVisual(q) {
@@ -1148,7 +1155,7 @@
           renderMathPanel();
           SFX.speak(lesson.question.spoken);
         }
-      }, 2000);
+      }, 2000, true);
     } else {
       btnEl.classList.add('wrong');
       SFX.playGentleTry();
@@ -1179,7 +1186,7 @@
     setSpeech('叮铃铃～大一班语文识字课开始啦！听声音、看图画，一起认识常用汉字吧！', { speak: false });
     els.stageHint.textContent = '📖 点击小喇叭可以反复听汉字标准读音哦！';
     renderChinesePanel();
-    SFX.speak(`语文识字课开始啦！${firstQ.spoken}`);
+    SFX.speak('语文识字课开始啦！', firstQ.spoken);
   }
 
   function renderChinesePanel() {
@@ -1283,13 +1290,13 @@
           renderChinesePanel();
           SFX.speak(nextQ.spoken);
         }
-      }, 2400);
+      }, 2400, true);
     } else {
       btnEl.classList.add('wrong');
       SFX.playGentleTry();
       lesson.feedback = '没关系，点右上角小喇叭再听一遍提示吧！';
       lesson.warn = true;
-      SFX.speak(`没关系，再听一遍哦。${lesson.question.spoken}`);
+      SFX.speak('没关系，再听一遍哦。', lesson.question.spoken);
       const fb = els.panelBody.querySelector('.lesson-feedback');
       if (fb) {
         fb.classList.add('warn');

@@ -18,10 +18,10 @@
       const pick = () => {
         const voices = window.speechSynthesis.getVoices() || [];
         if (!voices.length) return;
-        const zhList = voices.filter(v => /^zh[-_]?CN/i.test(v.lang) || /^zh/i.test(v.lang));
-        // 优先挑选自然甜美的中文女声（适配 iOS/macOS/Edge/Chrome）
-        const preferred = zhList.find(v => /Tingting|Ting-Ting|Xiaoxiao|Mei-Jia|Sinji|Google 普通话|Microsoft Xiaoxiao/i.test(v.name));
-        this.zhVoice = zhList.find(v => /^zh[-_]CN/i.test(v.lang) && /Ting|Xiaoxiao|普通话/i.test(v.name)) || zhList.find(v => /^zh[-_]CN/i.test(v.lang)) || preferred || zhList[0] || null;
+        const mandarin = voices.filter(v => /^zh[-_](CN|Hans)/i.test(v.lang));
+        this.zhVoice = mandarin.find(v => /晓双|Xiaoshuang|晓悠|Xiaoyou/i.test(v.name))
+          || mandarin.find(v => /Xiaoyi|晓伊|Xiaoxiao|Ting|普通话/i.test(v.name))
+          || mandarin[0] || null;
       };
       pick();
       if ('onvoiceschanged' in window.speechSynthesis) {
@@ -30,7 +30,7 @@
     },
 
     unlock() {
-      if (this.unlocked) return;
+      if (this.unlocked) { this.ensureCtx(); return; }
       this.unlocked = true;
       this.ensureCtx();
       this.initVoices();
@@ -168,48 +168,89 @@
         .trim();
     },
 
-    stopSpeak() {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      try {
-        window.speechSynthesis.cancel();
-      } catch (e) {
-        // 忽略
-      }
-      if (typeof this.onSpeakStateChange === 'function') {
-        this.onSpeakStateChange(false);
-      }
+    // 优先播放随游戏提供的普通话童声。整句匹配，不上传玩家数据。
+    clipFor(text) {
+      const key = this.cleanForSpeech(text)
+        .replace(/（[^）]*）/g, '').replace(/——/g, '，').replace(/\s/g, '');
+      const clips = global.ElephantVoices || {};
+      return clips[key] || clips[key.replace(/！$/, '')];
     },
 
-    speak(text) {
-      if (!this.enabled) return;
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      const cleaned = this.cleanForSpeech(text);
-      if (!cleaned) return;
+    stopSpeak() {
+      this.currentLine?.cancel?.();
+      this.currentLine = null;
+      if (this.source) {
+        this.source.onended = null;
+        this.source.stop();
+        this.source = null;
+      }
+      if (this.utterance) {
+        this.utterance = null;
+        global.speechSynthesis?.cancel();
+      }
+      this.onSpeakStateChange?.(false);
+    },
+
+    speak(text, next = '') {
+      this.stopSpeak();
+      if (!this.enabled || !text) return;
+      const line = {};
+      this.currentLine = line;
+      this.playLine(line, text, next);
+    },
+
+    async playLine(line, text, next) {
+      const active = () => this.currentLine === line && this.enabled;
+      const finish = () => {
+        if (!active()) return;
+        this.source = this.utterance = null;
+        if (next) { this.playLine(line, next); return; }
+        this.currentLine = null;
+        this.onSpeakStateChange?.(false);
+      };
+      const url = this.clipFor(text);
+      if (url) {
+        const controller = new AbortController();
+        line.cancel = () => controller.abort();
+        const timer = setTimeout(line.cancel, 4500);
+        try {
+          const ctx = this.ensureCtx();
+          const response = await fetch(url, {signal: controller.signal});
+          if (!response.ok) throw new Error('audio unavailable');
+          const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+          if (!active()) return;
+          if (ctx.state !== 'running') throw new Error('audio suspended');
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(ctx.destination);
+          source.onended = finish;
+          source.start();
+          this.source = source;
+          this.onSpeakStateChange?.(true);
+          return;
+        } catch {
+          if (!active()) return;
+        } finally {
+          clearTimeout(timer);
+          line.cancel = null;
+        }
+      }
+      // 首次联网较慢、资源缺失或设备不支持解码时保留系统朗读。
       try {
-        if (!this.zhVoice) this.initVoices();
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(cleaned);
+        const utter = new SpeechSynthesisUtterance(this.cleanForSpeech(text));
         utter.lang = 'zh-CN';
         if (this.zhVoice) utter.voice = this.zhVoice;
-        utter.rate = 0.9;
-        utter.pitch = 1.12;
-        utter.volume = 1;
-        utter.onstart = () => {
-          if (typeof this.onSpeakStateChange === 'function') this.onSpeakStateChange(true);
-        };
-        utter.onend = () => {
-          if (typeof this.onSpeakStateChange === 'function') this.onSpeakStateChange(false);
-        };
-        utter.onerror = () => {
-          if (typeof this.onSpeakStateChange === 'function') this.onSpeakStateChange(false);
-        };
-        window.speechSynthesis.speak(utter);
-      } catch (e) {
-        // 静默降级
-      }
+        utter.rate = 0.92;
+        utter.pitch = 1.32;
+        utter.onstart = () => { if (active()) this.onSpeakStateChange?.(true); };
+        utter.onend = utter.onerror = finish;
+        this.utterance = utter;
+        global.speechSynthesis.speak(utter);
+      } catch { finish(); }
     }
   };
 
+  global.addEventListener('pagehide', () => SoundEngine.silence());
   SoundEngine.initVoices();
   global.SoundEngine = SoundEngine;
 })(window);
