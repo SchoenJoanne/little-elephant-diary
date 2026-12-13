@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>小象成长记 · 从宝宝到大一班</title>
+  <link rel="stylesheet" href="style.css?v=20261213-1" />
+</head>
+<body>
+  <div id="app" class="app-shell stage-baby">
+    <!-- 顶部成长状态栏 -->
+    <header class="top-bar">
+      <div class="stage-pill-wrap">
+        <button id="btn-stage-badge" class="stage-badge" type="button" title="查看成长路线">
+          <span id="stage-icon" class="stage-icon">👶</span>
+          <span class="stage-text-col">
+            <span id="stage-name" class="stage-name">宝宝期</span>
+            <span class="xp-bar-track">
+              <span id="xp-bar-fill" class="xp-bar-fill" style="width: 0%"></span>
+            </span>
+          </span>
+          <span id="xp-label" class="xp-label">0/100</span>
+        </button>
+        <button id="btn-promote" class="promote-btn hidden" type="button">
+          ✨ <span id="promote-btn-text">升入中一班!</span>
+        </button>
+      </div>
+
+      <div class="stats-group" aria-label="小象状态">
+        <div class="stat-chip" title="饱腹度">
+          <span class="stat-ico">🍼</span>
+          <div class="stat-track"><div id="stat-hunger" class="stat-fill fill-hunger" style="width:75%"></div></div>
+        </div>
+        <div class="stat-chip" title="开心度">
+          <span class="stat-ico">💖</span>
+          <div class="stat-track"><div id="stat-mood" class="stat-fill fill-mood" style="width:80%"></div></div>
+        </div>
+        <div class="stat-chip" title="精力值">
+          <span class="stat-ico">⚡</span>
+          <div class="stat-track"><div id="stat-energy" class="stat-fill fill-energy" style="width:85%"></div></div>
+        </div>
+        <div class="flower-chip" title="小红花">
+          <span>🌺</span>
+          <strong id="flower-count">0</strong>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-album" class="icon-btn" type="button" aria-label="成长册" title="成长册">📖</button>
+        <button id="btn-camera" class="icon-btn" type="button" aria-label="拍照留念" title="拍照留念">📷</button>
+        <button id="btn-sound" class="icon-btn" type="button" aria-label="声音开关" title="声音开关">🔊</button>
+      </div>
+    </header>
+
+    <!-- 主内容区：左侧互动舞台 + 右侧互动操作面板 -->
+    <main class="main-layout">
+      <!-- 舞台区 -->
+      <section class="stage-section" id="stage-section">
+        <!-- 全铺满 2D 绘本场景底图 -->
+        <div id="scene-bg-layer" class="scene-bg-layer" aria-hidden="true"></div>
+
+        <!-- 夜晚哄睡暗幕 -->
+        <div id="night-overlay" class="night-overlay" aria-hidden="true"></div>
+
+        <!-- 教室小黑板浮层（大一班/中一班装饰文字） -->
+        <div id="stage-banner" class="stage-banner">
+          <span id="stage-banner-text">🍼 温暖婴儿房</span>
+        </div>
+
+        <!-- 小象对话框 -->
+        <div id="speech-bubble" class="speech-bubble">
+          <span id="speech-text">咿呀～我是小象宝宝，给我喝香香的奶吧！</span>
+        </div>
+
+        <!-- 角色与好朋友展示区 -->
+        <div class="stage-actors" id="stage-actors">
+          <!-- 好朋友槽位（中一班/大一班互动时显示） -->
+          <div id="friend-left" class="friend-actor hidden"></div>
+
+          <!-- 主角小象（可点击互动） -->
+          <div id="elephant-wrap" class="elephant-wrap" role="button" tabindex="0" aria-label="点一点小象">
+            <div id="elephant-svg-host" class="elephant-svg-host"></div>
+          </div>
+
+          <div id="friend-right" class="friend-actor hidden"></div>
+        </div>
+
+        <!-- 互动小道具浮层（奶瓶/泡泡/积木/捉迷藏等直接铺在舞台上） -->
+        <div id="stage-interactive-layer" class="stage-interactive-layer"></div>
+
+        <!-- 粒子特效层 -->
+        <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+
+        <!-- 舞台底部快捷提示条 -->
+        <div class="stage-hint-bar" id="stage-hint-bar">
+          💡 点点小象的耳朵、鼻子或小肚子，它会撒娇哦！
+        </div>
+      </section>
+
+      <!-- 右侧（手机端下方）互动操作与玩法区 -->
+      <aside class="control-section" id="control-section">
+        <!-- 面板标签（如日常/好友/课堂/装扮） -->
+        <div id="panel-tabs" class="panel-tabs"></div>
+
+        <!-- 面板主内容区：动作卡片网格 或 小游戏交互卡片 -->
+        <div id="panel-body" class="panel-body"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 通用弹窗：升班仪式 / 成长册 / 汉字墙 / 拍照预览 -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="modal-card" class="modal-card">
+      <button id="modal-close" class="modal-close" type="button" aria-label="关闭">✕</button>
+      <div id="modal-content" class="modal-content"></div>
+    </div>
+  </div>
+
+  <script src="audio.js?v=20261213-1"></script>
+  <script src="art.js?v=20261213-1"></script>
+  <script src="data.js?v=20261213-1"></script>
+  <script src="app.js?v=20261213-1"></script>
+</body>
+</html>
