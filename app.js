@@ -177,11 +177,14 @@
     }
   }
 
-  function setSpeech(text) {
+  function setSpeech(text, { speak = true } = {}) {
     els.speechText.textContent = text;
     els.speechBubble.classList.remove('pop');
     void els.speechBubble.offsetWidth;
     els.speechBubble.classList.add('pop');
+    if (speak) {
+      SFX.speak(text);
+    }
   }
 
   function setTempMood(mood, ms = 1800) {
@@ -974,10 +977,10 @@
       feedback: '',
       warn: false
     };
-    setSpeech('叮铃铃～大一班数学课开始啦！看图数一数，算算 10 以内加减法！');
+    setSpeech('叮铃铃～大一班数学课开始啦！看图数一数，算算 10 以内加减法！', { speak: false });
     els.stageHint.textContent = '🔢 算对 5 道数学题，就能拿小红花大礼包哦！';
     renderMathPanel();
-    SFX.speak(ui.mathLesson.question.spoken);
+    SFX.speak(`大一班数学课开始啦！${ui.mathLesson.question.spoken}`);
   }
 
   function renderMathVisual(q) {
@@ -1055,6 +1058,7 @@
       lesson.feedback = `答对啦！就是 ${choice}，真聪明！`;
       lesson.warn = false;
       els.panelBody.querySelector('.lesson-feedback').textContent = lesson.feedback;
+      SFX.speak(lesson.feedback);
 
       setTimeout(() => {
         if (ui.activity !== 'math') return;
@@ -1073,12 +1077,13 @@
           renderMathPanel();
           SFX.speak(lesson.question.spoken);
         }
-      }, 850);
+      }, 1450);
     } else {
       btnEl.classList.add('wrong');
       SFX.playGentleTry();
       lesson.feedback = '差一点点哦，数一数黑板上的小图案再试试吧！';
       lesson.warn = true;
+      SFX.speak(lesson.feedback);
       const fb = els.panelBody.querySelector('.lesson-feedback');
       if (fb) {
         fb.classList.add('warn');
@@ -1100,10 +1105,10 @@
       feedback: '',
       warn: false
     };
-    setSpeech('叮铃铃～大一班语文识字课开始啦！听声音、看图画，一起认识常用汉字吧！');
+    setSpeech('叮铃铃～大一班语文识字课开始啦！听声音、看图画，一起认识常用汉字吧！', { speak: false });
     els.stageHint.textContent = '📖 点击小喇叭可以反复听汉字标准读音哦！';
     renderChinesePanel();
-    SFX.speak(firstQ.spoken);
+    SFX.speak(`语文识字课开始啦！${firstQ.spoken}`);
   }
 
   function renderChinesePanel() {
@@ -1184,6 +1189,7 @@
       lesson.feedback = `棒极啦！${target.char}（${target.pinyin}），${target.word}！`;
       lesson.warn = false;
       els.panelBody.querySelector('.lesson-feedback').textContent = lesson.feedback;
+      SFX.speak(`棒极啦！${target.char}，${target.word}！`);
 
       setTimeout(() => {
         if (ui.activity !== 'chinese') return;
@@ -1204,12 +1210,13 @@
           renderChinesePanel();
           SFX.speak(nextQ.spoken);
         }
-      }, 950);
+      }, 1550);
     } else {
       btnEl.classList.add('wrong');
       SFX.playGentleTry();
       lesson.feedback = '没关系，点右上角小喇叭再听一遍提示吧！';
       lesson.warn = true;
+      SFX.speak(`没关系，再听一遍哦。${lesson.question.spoken}`);
       const fb = els.panelBody.querySelector('.lesson-feedback');
       if (fb) {
         fb.classList.add('warn');
@@ -1247,8 +1254,8 @@
         const item = HANZI_BANK.find(h => h.char === btn.dataset.char);
         if (!item) return;
         SFX.playClick();
-        SFX.speak(`${item.char}，${item.word}`);
-        setSpeech(`「${item.char}」（${item.pinyin}）—— ${item.word}，${item.hint}！`);
+        setSpeech(`「${item.char}」（${item.pinyin}）—— ${item.word}，${item.hint}！`, { speak: false });
+        SFX.speak(`${item.char}，${item.word}，${item.hint}`);
         playElephantAnim('anim-wiggle', 400);
         if (!state.learnedChars.includes(item.char)) {
           state.learnedChars.push(item.char);
@@ -1403,6 +1410,11 @@
         <button type="button" class="big-cta-btn" id="btn-promo-ok">✨ 太棒啦，去新班级玩！</button>
       `;
       openModal();
+      SFX.speak(
+        target === 'middle'
+          ? '恭喜小象宝宝升入中一班！现在可以和好朋友玩捉迷藏、分享点心和搭积木啦！'
+          : '恭喜小象升入大一班！现在可以上数学课和语文识字课啦！'
+      );
       document.getElementById('btn-promo-ok').addEventListener('click', closeModal);
       return;
     }
@@ -1436,6 +1448,7 @@
       </div>
     `;
     openModal();
+    SFX.speak('祝贺小象从阳光幼儿园大一班光荣毕业啦！免费获赠毕业博士帽，快来拍毕业纪念照吧！');
     document.getElementById('btn-grad-photo').addEventListener('click', () => {
       closeModal();
       openPhotoExport();
@@ -1640,6 +1653,27 @@
 
   /* ==================== 事件绑定与初始化 ==================== */
   function bindEvents() {
+    // 首次触摸/点击立即解锁 iOS/iPad Safari 音频和语音朗读
+    const unlockOnce = () => {
+      SFX.unlock();
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('touchstart', unlockOnce);
+    };
+    window.addEventListener('pointerdown', unlockOnce, { passive: true });
+    window.addEventListener('touchstart', unlockOnce, { passive: true });
+
+    // 语音朗读中给对话框加脉冲光效
+    SFX.onSpeakStateChange = isSpeaking => {
+      els.speechBubble.classList.toggle('is-speaking', Boolean(isSpeaking));
+    };
+
+    // 点击小象对话气泡随时重听语音
+    els.speechBubble.addEventListener('click', () => {
+      SFX.unlock();
+      const text = els.speechText.textContent;
+      if (text) SFX.speak(text);
+    });
+
     // 直接戳一戳小象互动
     els.elephantWrap.addEventListener('click', () => {
       if (ui.activity === 'sleep') {
@@ -1664,7 +1698,14 @@
       SFX.enabled = state.soundEnabled;
       saveState();
       renderTopBar();
-      if (state.soundEnabled) SFX.playClick();
+      if (state.soundEnabled) {
+        SFX.unlock();
+        SFX.playClick();
+        SFX.speak(els.speechText.textContent);
+      } else {
+        SFX.stopSpeak();
+        SFX.stopLullaby();
+      }
     });
 
     els.promoteBtn.addEventListener('click', () => {
@@ -1684,7 +1725,8 @@
     renderStageScene();
     renderPanelTabs();
     renderPanelBody();
-    setSpeech(STAGES[state.stage].greeting);
+    // 首次加载不强行自动播放（避免被浏览器拦截），点击气泡或任意按钮即自动朗读
+    setSpeech(STAGES[state.stage].greeting, { speak: false });
   }
 
   init();

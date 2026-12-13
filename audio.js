@@ -1,5 +1,5 @@
 /* =========================================================
-   《小象成长记》纯本地 Web Audio 音效 + 中文语音朗读模块
+   《小象成长记》纯本地 Web Audio 音效 + 儿童友好中文语音朗读模块
    ========================================================= */
 (function (global) {
   'use strict';
@@ -8,6 +8,32 @@
     enabled: true,
     ctx: null,
     lullabyTimer: null,
+    zhVoice: null,
+    unlocked: false,
+    onSpeakStateChange: null,
+
+    initVoices() {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      const pick = () => {
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return;
+        const zhList = voices.filter(v => /^zh[-_]?CN/i.test(v.lang) || /^zh/i.test(v.lang));
+        // 优先挑选自然甜美的中文女声（适配 iOS/macOS/Edge/Chrome）
+        const preferred = zhList.find(v => /Tingting|Ting-Ting|Xiaoxiao|Mei-Jia|Sinji|Google 普通话|Microsoft Xiaoxiao/i.test(v.name));
+        this.zhVoice = preferred || zhList[0] || null;
+      };
+      pick();
+      if ('onvoiceschanged' in window.speechSynthesis) {
+        window.speechSynthesis.onvoiceschanged = pick;
+      }
+    },
+
+    unlock() {
+      if (this.unlocked) return;
+      this.unlocked = true;
+      this.ensureCtx();
+      this.initVoices();
+    },
 
     ensureCtx() {
       if (!this.enabled) return null;
@@ -98,7 +124,6 @@
     playLullaby() {
       this.stopLullaby();
       if (!this.enabled) return;
-      // 《小星星》温柔八音盒版
       const melody = [
         [261.6, 0.35], [261.6, 0.35], [392.0, 0.35], [392.0, 0.35],
         [440.0, 0.35], [440.0, 0.35], [392.0, 0.65],
@@ -119,16 +144,55 @@
       }
     },
 
-    speak(text) {
-      if (!this.enabled) return;
+    /**
+     * 清理表情符号与冗余符号，避免语音朗读出奇怪的图标名称
+     */
+    cleanForSpeech(raw) {
+      if (!raw) return '';
+      return String(raw)
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
+        .replace(/[【】「」\[\]★☆➜]/g, ' ')
+        .replace(/\(\s*当前.*?\)/g, '')
+        .replace(/(\d+)\s*\/\s*(\d+)/g, '$2题里的第$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+    },
+
+    stopSpeak() {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
+      } catch (e) {
+        // 忽略
+      }
+      if (typeof this.onSpeakStateChange === 'function') {
+        this.onSpeakStateChange(false);
+      }
+    },
+
+    speak(text) {
+      if (!this.enabled) return;
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      const cleaned = this.cleanForSpeech(text);
+      if (!cleaned) return;
+      try {
+        if (!this.zhVoice) this.initVoices();
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(cleaned);
         utter.lang = 'zh-CN';
-        utter.rate = 0.88;
-        utter.pitch = 1.15;
+        if (this.zhVoice) utter.voice = this.zhVoice;
+        utter.rate = 0.9;
+        utter.pitch = 1.12;
         utter.volume = 1;
+        utter.onstart = () => {
+          if (typeof this.onSpeakStateChange === 'function') this.onSpeakStateChange(true);
+        };
+        utter.onend = () => {
+          if (typeof this.onSpeakStateChange === 'function') this.onSpeakStateChange(false);
+        };
+        utter.onerror = () => {
+          if (typeof this.onSpeakStateChange === 'function') this.onSpeakStateChange(false);
+        };
         window.speechSynthesis.speak(utter);
       } catch (e) {
         // 静默降级
@@ -136,5 +200,6 @@
     }
   };
 
+  SoundEngine.initVoices();
   global.SoundEngine = SoundEngine;
 })(window);

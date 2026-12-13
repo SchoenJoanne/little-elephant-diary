@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>小象成长记 · 从宝宝到大一班</title>
-  <link rel="stylesheet" href="style.css?v=20261213-1" />
+  <link rel="stylesheet" href="style.css?v=20261213-2" />
 </head>
 <body>
   <div id="app" class="app-shell stage-baby">
@@ -69,10 +69,11 @@
           <span id="stage-banner-text">🍼 温暖婴儿房</span>
         </div>
 
-        <!-- 小象对话框 -->
-        <div id="speech-bubble" class="speech-bubble">
+        <!-- 小象对话框（点一下随时重听语音） -->
+        <button id="speech-bubble" class="speech-bubble" type="button" aria-label="点一下听小象说话" title="点一下重听语音">
+          <span class="speech-voice-ico" aria-hidden="true">🔊</span>
           <span id="speech-text">咿呀～我是小象宝宝，给我喝香香的奶吧！</span>
-        </div>
+        </button>
 
         <!-- 角色与好朋友展示区 -->
         <div class="stage-actors" id="stage-actors">
@@ -118,9 +119,9 @@
     </div>
   </div>
 
-  <script src="audio.js?v=20261213-1"></script>
-  <script src="art.js?v=20261213-1"></script>
-  <script src="data.js?v=20261213-1"></script>
-  <script src="app.js?v=20261213-1"></script>
+  <script src="audio.js?v=20261213-2"></script>
+  <script src="art.js?v=20261213-2"></script>
+  <script src="data.js?v=20261213-2"></script>
+  <script src="app.js?v=20261213-2"></script>
 </body>
 </html>
