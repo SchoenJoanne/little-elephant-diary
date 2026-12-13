@@ -41,12 +41,15 @@
       chineseSolved: 0,
       milkFedCount: 0,
       graduated: false,
+      legacyGraduation: false,
       badges: [],
       soundEnabled: true
     };
   }
 
   let state = loadState();
+  let original = null;
+  const previewButton = document.getElementById('leave-preview');
 
   // 运行时 UI 状态
   const ui = {
@@ -119,7 +122,20 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
-      return Object.assign(createDefaultState(), parsed, {
+      const defaults = createDefaultState();
+      // 保留旧版已达到的毕业资格。
+      if (parsed.legacyGraduation === undefined) parsed.legacyGraduation = parsed.xp?.senior === 100;
+      if (!STAGE_ORDER.includes(parsed.stage)) parsed.stage = 'baby';
+      for (const key of Object.keys(defaults)) {
+        if (Array.isArray(defaults[key])) {
+          parsed[key] = Array.isArray(parsed[key]) ? [...new Set(parsed[key].filter(v => typeof v === 'string'))] : defaults[key];
+        } else if (typeof defaults[key] === 'number') {
+          parsed[key] = Number.isSafeInteger(parsed[key]) ? Math.max(0, parsed[key]) : defaults[key];
+        }
+      }
+      parsed.unlockedStages = [...new Set(['baby', parsed.stage, ...parsed.unlockedStages])];
+      parsed.xp = Object.fromEntries(STAGE_ORDER.map(id => [id, clamp(Number(parsed.xp?.[id]) || 0)]));
+      return Object.assign(defaults, parsed, {
         xp: Object.assign({ baby: 0, middle: 0, senior: 0 }, parsed.xp || {}),
         friendsAffinity: Object.assign({ bunny: 1, bear: 1, fox: 1 }, parsed.friendsAffinity || {})
       });
@@ -130,9 +146,10 @@
 
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (original) original.soundEnabled = state.soundEnabled;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(original || state));
     } catch (e) {
-      // 忽略无痕模式存储限制
+      els.stageHint.textContent = '设备无法保存进度，关闭页面后可能丢失。';
     }
   }
 
@@ -165,6 +182,7 @@
 
     // 刚刚达到满成长值时提醒升班/毕业
     if (prevXp < 100 && state.xp[curStage] >= 100) {
+      els.stageHint.textContent = curStage === 'senior' && missingLessons() ? '🎓 还要完成' + missingLessons() : '✨ 点顶部按钮，参加成长仪式！';
       SFX.playFanfare();
       spawnParticles(['🎉', '✨', '🌺', '⭐'], 14);
       if (curStage === 'baby') {
@@ -172,7 +190,7 @@
       } else if (curStage === 'middle') {
         setSpeech('太棒啦！我学会了交好朋友，点上方「✨ 升入大一班」升班吧！');
       } else if (!state.graduated) {
-        setSpeech('好骄傲呀！成长值满啦，点上方「✨ 参加毕业典礼」吧！');
+        setSpeech(missingLessons() ? '成长满啦！再完成' + missingLessons() + '就可以毕业了。' : '成长值满啦，点上方参加毕业典礼吧！');
       }
     }
   }
@@ -228,6 +246,12 @@
   }
 
   /* ==================== 主渲染 ==================== */
+  function missingLessons() {
+    if (state.graduated || state.legacyGraduation) return '';
+    return [['math_star','数学课'],['hanzi_star','语文课']]
+      .filter(([id]) => !state.badges.includes(id)).map(([,name]) => name).join('和');
+  }
+
   function renderTopBar() {
     const info = STAGES[state.stage];
     const xpVal = state.xp[state.stage] || 0;
@@ -240,7 +264,7 @@
     const canPromote =
       (state.stage === 'baby' && xpVal >= 100) ||
       (state.stage === 'middle' && xpVal >= 100) ||
-      (state.stage === 'senior' && xpVal >= 100);
+      (state.stage === 'senior' && xpVal >= 100 && !missingLessons());
 
     if (canPromote) {
       els.promoteBtn.classList.remove('hidden');
@@ -298,14 +322,28 @@
     }
   }
 
+  // 每个活动最多有一个待处理的转场，退出时取消，防止回调串到新一局。
+  function afterRound(callback, delay) {
+    clearTimeout(ui.transition);
+    ui.transition = setTimeout(() => {
+      ui.transition = null;
+      callback();
+    }, delay);
+  }
+
   function clearInteractiveOverlay() {
+    clearTimeout(ui.transition);
+    ui.transition = null;
+    clearTimeout(ui.moodTimer);
+    els.stageSection.removeAttribute('data-game');
+    els.fxLayer.replaceChildren();
     stopSleepMode();
     els.elephantWrap.classList.remove('anim-drink');
     els.interactiveLayer.innerHTML = '';
     els.interactiveLayer.classList.remove('active-overlay');
     ui.stageFriends = [];
     renderStageFriends();
-    if (ui.mood === 'sleep' || ui.mood === 'drink') {
+    if (ui.mood !== 'normal') {
       ui.mood = 'normal';
       renderElephantActor();
     }
@@ -348,17 +386,25 @@
       btn.addEventListener('click', () => {
         SFX.playClick();
         ui.tab = btn.dataset.tab;
-        exitActivity();
+        exitActivity(true);
+        setSpeech(ui.tab === 'friends' ? '选一位好朋友，一起玩吧！' : ui.tab === 'dress' ? '选一件喜欢的装扮吧！小红花可以换新装扮哦。' : STAGES[state.stage].greeting);
         renderPanelTabs();
         renderPanelBody();
       });
     });
   }
 
-  function exitActivity() {
+  function exitActivity(resetPrompt = false) {
+    if (resetPrompt) {
+      SFX.stopSpeak();
+      setSpeech(STAGES[state.stage].greeting, { speak: false });
+    }
+    els.panelBody.scrollTop = 0;
     ui.activity = null;
     clearInteractiveOverlay();
-    els.stageHint.textContent = '💡 点点小象的耳朵、鼻子或小肚子，它会撒娇哦！';
+    els.stageHint.textContent = state.xp[state.stage] === 100 && !state.graduated
+      ? (state.stage === 'senior' && missingLessons() ? '🎓 还要完成' + missingLessons() : '✨ 点击顶部按钮，参加成长仪式！')
+      : '💡 点点小象，它会撒娇哦！';
   }
 
   function renderPanelBody() {
@@ -476,7 +522,7 @@
           <button type="button" class="action-card theme-grad" data-act="grad_preview">
             <span class="action-card-ico">🎓</span>
             <span class="action-card-title">${state.graduated ? '毕业纪念照' : '大班小目标'}</span>
-            <span class="action-card-sub">${state.graduated ? '重温毕业典礼荣誉' : `成长满100解锁毕业礼`}</span>
+            <span class="action-card-sub">${state.graduated ? '重温毕业典礼荣誉' : (missingLessons() ? '满100并完成' + missingLessons() : '成长满100解锁毕业礼')}</span>
           </button>
         </div>
       `;
@@ -504,10 +550,10 @@
     }
 
     if (act === 'grad_preview') {
-      if (state.xp.senior >= 100 || state.graduated) {
+      if ((state.xp.senior >= 100 && !missingLessons()) || state.graduated) {
         openPromotionModal('graduated');
       } else {
-        setSpeech(`再多上几节数学课、语文课，成长值满 100 就能参加大一班毕业典礼啦！(当前 ${state.xp.senior}/100)`);
+        setSpeech(missingLessons() ? '毕业前要完成' + missingLessons() + '，成长值也要满一百哦！' : '再获得' + (100-state.xp.senior) + '点成长值，就可以毕业啦！');
         playElephantAnim('anim-wiggle');
       }
       return;
@@ -515,6 +561,8 @@
 
     clearInteractiveOverlay();
     ui.activity = act;
+    els.stageSection.dataset.game = act;
+    els.panelBody.scrollTop = 0;
 
     if (act === 'milk') startMilkGame();
     else if (act === 'bath') startBathGame();
@@ -524,7 +572,10 @@
     else if (act === 'blocks') startBlocksGame();
     else if (act === 'math') startMathLesson();
     else if (act === 'chinese') startChineseLesson();
-    else if (act === 'hanzi_wall') renderPanelBody();
+    else if (act === 'hanzi_wall') {
+      setSpeech('点一点汉字，听我读一读吧！');
+      renderPanelBody();
+    }
   }
 
   function renderActiveMiniGame() {
@@ -580,7 +631,7 @@
         <button type="button" class="big-cta-btn" id="btn-sip-milk">🍼 喂小象喝一口！</button>
       </div>
     `;
-    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(); renderPanelBody(); });
+    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(true); renderPanelBody(); });
     document.getElementById('btn-sip-milk').addEventListener('click', feedOneSip);
   }
 
@@ -595,15 +646,18 @@
     if (bottleBtn) bottleBtn.classList.add('tilted');
 
     if (ui.milkLeft <= 0) {
+      renderMilkStageWidget();
+      renderMilkPanel();
+      document.getElementById('btn-sip-milk').textContent = '喝光啦！';
       state.milkFedCount += 1;
       SFX.playCorrect();
       spawnParticles(['🌺', '💖', '⭐', '🥛'], 10);
       addRewards({ xp: 25, hunger: 32, mood: 14, energy: 8, flowers: 1 });
-      earnBadge('milk_master');
+      if (state.stage === 'baby') earnBadge('milk_master');
       ui.mood = 'happy';
       renderElephantActor();
       setSpeech('嗝～一整瓶香香的奶全部喝光光啦！小象又长大一点点！');
-      setTimeout(() => {
+      afterRound(() => {
         if (ui.activity === 'milk') {
           exitActivity();
           renderPanelBody();
@@ -632,11 +686,11 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'bath-bubble';
-      const size = 46 + Math.floor(Math.random() * 24);
+      const size = 44 + Math.floor(Math.random() * 9);
       b.style.width = `${size}px`;
       b.style.height = `${size}px`;
-      b.style.left = `${18 + (i % 4) * 18 + Math.random() * 8}%`;
-      b.style.top = `${26 + Math.floor(i / 4) * 28 + Math.random() * 10}%`;
+      b.style.left = `${12.5 + (i % 4) * 25}%`;
+      b.style.top = `${41 + Math.floor(i / 4) * 28}%`;
       b.style.animationDelay = `${(i * 0.25).toFixed(2)}s`;
       b.textContent = i % 2 === 0 ? '🫧' : '✨';
       b.addEventListener('click', () => {
@@ -653,7 +707,7 @@
           addRewards({ xp: 24, mood: 26, energy: 6, flowers: 1 });
           earnBadge('bubble_clean');
           setSpeech('哇～洗完泡泡澡香喷喷亮晶晶，最喜欢洗澡啦！');
-          setTimeout(() => {
+          afterRound(() => {
             if (ui.activity === 'bath') {
               exitActivity();
               renderPanelBody();
@@ -677,7 +731,7 @@
         <button type="button" class="big-cta-btn secondary" id="btn-pop-one">🫧 帮小象搓一个泡泡</button>
       </div>
     `;
-    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(); renderPanelBody(); });
+    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(true); renderPanelBody(); });
     document.getElementById('btn-pop-one').addEventListener('click', () => {
       const target = els.interactiveLayer.querySelector('.bath-bubble:not(.popped)');
       if (target) target.click();
@@ -691,7 +745,7 @@
     renderElephantActor();
     SFX.playLullaby();
     setSpeech('呼～呼～听着小星星摇篮曲，小象乖乖睡觉啦…');
-    els.stageHint.textContent = '🌙 晚安小象，精力正在慢慢恢复中…';
+    els.stageHint.textContent = '🌙 晚安小象，睡饱后点太阳起床吧！';
 
     ui.sleepZzzTimer = setInterval(() => {
       const z = document.createElement('span');
@@ -729,7 +783,7 @@
       setTempMood('happy', 1800);
       spawnParticles(['☀️', '⚡', '✨', '💖'], 9);
       addRewards({ xp: 22, energy: 40, mood: 12, flowers: 1 });
-      setSpeech('哇！睡得好香呀，精力值瞬间满满的！');
+      setSpeech('哇！睡得好香呀，又有精神啦！');
       renderPanelBody();
     });
   }
@@ -741,6 +795,7 @@
   }
 
   function setupHideRound() {
+    els.stageSection.dataset.game = 'hide';
     const f = FRIENDS[Math.floor(Math.random() * FRIENDS.length)];
     const s = HIDE_SPOTS[Math.floor(Math.random() * HIDE_SPOTS.length)];
     ui.hideTargetFriend = f;
@@ -772,6 +827,7 @@
   }
 
   function handleHidePick(spotId) {
+    if (ui.transition) return;
     const f = ui.hideTargetFriend;
     if (spotId === ui.hideTargetSpot.id) {
       SFX.playCorrect();
@@ -779,6 +835,9 @@
       setTempMood('star', 1200);
       spawnParticles(['🎉', f.emoji, '💖', '⭐'], 9);
       state.friendsAffinity[f.id] = (state.friendsAffinity[f.id] || 1) + 1;
+      saveState();
+      els.interactiveLayer.replaceChildren();
+      els.stageSection.removeAttribute('data-game');
       ui.stageFriends = [{ id: f.id, happy: true }];
       renderStageFriends();
       setSpeech(`找到${f.name}啦！${f.name}说：「${f.lines[2]}」`);
@@ -786,7 +845,7 @@
       if (ui.hideRound >= 3) {
         addRewards({ xp: 28, mood: 24, energy: -8, flowers: 2 });
         earnBadge('best_friend');
-        setTimeout(() => {
+        afterRound(() => {
           if (ui.activity === 'hide') {
             exitActivity();
             setSpeech('三轮捉迷藏全赢啦！和好朋友一起玩最快乐！');
@@ -795,7 +854,7 @@
         }, 1200);
       } else {
         ui.hideRound += 1;
-        setTimeout(() => {
+        afterRound(() => {
           if (ui.activity === 'hide') {
             ui.stageFriends = [];
             renderStageFriends();
@@ -820,7 +879,7 @@
         <p class="mini-desc">好朋友 <strong>${f.emoji} ${f.name}</strong> 躲在舞台上的某个角落里，快点击上面晃动的藏身处找出来吧！</p>
       </div>
     `;
-    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(); renderPanelBody(); });
+    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(true); renderPanelBody(); });
   }
 
   /* -------------------- 5. 中一班：分享小点心 -------------------- */
@@ -860,18 +919,20 @@
         </div>
       </div>
     `;
-    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(); renderPanelBody(); });
+    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(true); renderPanelBody(); });
     els.panelBody.querySelectorAll('.snack-btn').forEach(btn => {
       btn.addEventListener('click', () => handleGiveSnack(btn.dataset.snack));
     });
   }
 
   function handleGiveSnack(snackId) {
+    if (ui.transition) return;
     const f = FRIENDS.find(item => item.id === ui.snackFriendId);
     if (snackId === ui.snackWantId) {
       SFX.playCorrect();
       playElephantAnim('anim-bounce');
       state.friendsAffinity[f.id] = (state.friendsAffinity[f.id] || 1) + 1;
+      saveState();
       ui.stageFriends = [{ id: f.id, happy: true, wantEmoji: '💖' }];
       renderStageFriends();
       spawnParticles(['💖', '✨', '🍓'], 8);
@@ -881,7 +942,7 @@
       if (ui.snackServed >= 3) {
         addRewards({ xp: 26, hunger: 18, mood: 22, flowers: 2 });
         earnBadge('best_friend');
-        setTimeout(() => {
+        afterRound(() => {
           if (ui.activity === 'snack') {
             exitActivity();
             setSpeech('好朋友都吃饱饱啦，学会分享的小象最棒！');
@@ -889,7 +950,7 @@
           }
         }, 1150);
       } else {
-        setTimeout(() => {
+        afterRound(() => {
           if (ui.activity === 'snack') nextSnackOrder();
         }, 950);
       }
@@ -939,7 +1000,7 @@
         </div>
       </div>
     `;
-    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(); renderPanelBody(); });
+    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(true); renderPanelBody(); });
     els.panelBody.querySelectorAll('.block-choice-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const b = BLOCKS.find(item => item.id === btn.dataset.block);
@@ -950,11 +1011,12 @@
         playElephantAnim('anim-wiggle', 350);
 
         if (ui.blocksTower.length >= 5) {
+          renderBlocksPanel();
           SFX.playFanfare();
           spawnParticles(['🧱', '⭐', '🎉', '🌺'], 12);
           addRewards({ xp: 25, mood: 20, energy: -6, flowers: 2 });
           setSpeech('哇！5 层彩虹积木城堡搭好啦，小象和布丁熊击掌庆祝！');
-          setTimeout(() => {
+          afterRound(() => {
             if (ui.activity === 'blocks') {
               exitActivity();
               renderPanelBody();
@@ -1010,6 +1072,8 @@
   function renderMathPanel() {
     const lesson = ui.mathLesson;
     const q = lesson.question;
+    els.panelBody.scrollTop = 0;
+    setSpeech(q.spoken, { speak: false });
     const dots = Array.from({ length: lesson.total }, (_, i) => {
       const cls = i < lesson.index ? 'done' : (i === lesson.index ? 'current' : '');
       return `<div class="lesson-dot ${cls}"></div>`;
@@ -1037,11 +1101,17 @@
       </div>
     `;
 
-    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(); renderPanelBody(); });
+    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(true); renderPanelBody(); });
     document.getElementById('btn-speak-math').addEventListener('click', () => SFX.speak(q.spoken));
     els.panelBody.querySelectorAll('.quiz-opt-btn').forEach(btn => {
       btn.addEventListener('click', () => handleMathAnswer(Number(btn.dataset.ans), btn));
     });
+  }
+
+  function rewardCompletedLesson(lesson, badge) {
+    if (lesson.index + 1 !== lesson.total) return;
+    earnBadge(badge);
+    addRewards({ xp: 34, mood: 18, energy: -8, flowers: 3 });
   }
 
   function handleMathAnswer(choice, btnEl) {
@@ -1055,20 +1125,21 @@
       setTempMood('star', 1000);
       spawnParticles(['⭐', '🌺', '✨'], 7);
       state.mathSolved += 1;
+      rewardCompletedLesson(lesson, 'math_star');
+      saveState();
       lesson.feedback = `答对啦！就是 ${choice}，真聪明！`;
       lesson.warn = false;
+      els.panelBody.querySelector('.lesson-feedback').classList.remove('warn');
       els.panelBody.querySelector('.lesson-feedback').textContent = lesson.feedback;
       SFX.speak(lesson.feedback);
 
-      setTimeout(() => {
+      afterRound(() => {
         if (ui.activity !== 'math') return;
         lesson.index += 1;
         if (lesson.index >= lesson.total) {
           SFX.playFanfare();
-          addRewards({ xp: 34, mood: 18, energy: -8, flowers: 3 });
-          earnBadge('math_star');
           exitActivity();
-          setSpeech('耶！数学课 5 题全对毕业，老师发了 3 朵小红花！');
+          setSpeech('耶！数学课 5 题全部完成，老师发了 3 朵小红花！');
           renderPanelBody();
         } else {
           lesson.question = createMathQuestion();
@@ -1077,7 +1148,7 @@
           renderMathPanel();
           SFX.speak(lesson.question.spoken);
         }
-      }, 1450);
+      }, 2000);
     } else {
       btnEl.classList.add('wrong');
       SFX.playGentleTry();
@@ -1114,6 +1185,8 @@
   function renderChinesePanel() {
     const lesson = ui.chineseLesson;
     const q = lesson.question;
+    els.panelBody.scrollTop = 0;
+    setSpeech(q.spoken, { speak: false });
     const dots = Array.from({ length: lesson.total }, (_, i) => {
       const cls = i < lesson.index ? 'done' : (i === lesson.index ? 'current' : '');
       return `<div class="lesson-dot ${cls}"></div>`;
@@ -1121,7 +1194,7 @@
 
     const boardHtml = q.mode === 'pic_to_char'
       ? `
-        <div class="chalk-prompt">看图认字：${q.target.hint}（${q.target.word}）</div>
+        <div class="chalk-prompt">看图找一找，哪个字读 ${q.target.pinyin}？</div>
         <div class="hanzi-pic-large">${Art.renderHanziIcon(q.target.icon)}</div>
       `
       : `
@@ -1160,7 +1233,7 @@
       </div>
     `;
 
-    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(); renderPanelBody(); });
+    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(true); renderPanelBody(); });
     document.getElementById('btn-speak-cn').addEventListener('click', () => SFX.speak(q.spoken));
     els.panelBody.querySelectorAll('.quiz-opt-btn').forEach(btn => {
       btn.addEventListener('click', () => handleChineseAnswer(btn.dataset.char, btn));
@@ -1181,6 +1254,7 @@
       spawnParticles(['📖', '🌺', '✨'], 7);
 
       state.chineseSolved += 1;
+      rewardCompletedLesson(lesson, 'hanzi_star');
       if (!state.learnedChars.includes(target.char)) {
         state.learnedChars.push(target.char);
       }
@@ -1188,16 +1262,15 @@
 
       lesson.feedback = `棒极啦！${target.char}（${target.pinyin}），${target.word}！`;
       lesson.warn = false;
+      els.panelBody.querySelector('.lesson-feedback').classList.remove('warn');
       els.panelBody.querySelector('.lesson-feedback').textContent = lesson.feedback;
       SFX.speak(`棒极啦！${target.char}，${target.word}！`);
 
-      setTimeout(() => {
+      afterRound(() => {
         if (ui.activity !== 'chinese') return;
         lesson.index += 1;
         if (lesson.index >= lesson.total) {
           SFX.playFanfare();
-          addRewards({ xp: 34, mood: 18, energy: -8, flowers: 3 });
-          earnBadge('hanzi_star');
           exitActivity();
           setSpeech(`哇！语文识字课满星完成，小象已经认识 ${state.learnedChars.length} 个汉字啦！`);
           renderPanelBody();
@@ -1210,7 +1283,7 @@
           renderChinesePanel();
           SFX.speak(nextQ.spoken);
         }
-      }, 1550);
+      }, 2400);
     } else {
       btnEl.classList.add('wrong');
       SFX.playGentleTry();
@@ -1231,7 +1304,7 @@
     els.panelBody.innerHTML = `
       <div class="mini-game-card">
         <div class="mini-header">
-          <span class="mini-title">🗂️ 常用汉字卡片墙 (${state.learnedChars.length}/${HANZI_BANK.length})</span>
+          <span class="mini-title">🗂️ 汉字墙 (<span id="learned-count">${state.learnedChars.length}</span>/${HANZI_BANK.length})</span>
           <button type="button" class="mini-back-btn" id="btn-back">返回</button>
         </div>
         <p class="mini-desc">绿色边框是已经学过的汉字，点任意卡片听标准读音！</p>
@@ -1248,7 +1321,7 @@
         </div>
       </div>
     `;
-    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(); renderPanelBody(); });
+    document.getElementById('btn-back').addEventListener('click', () => { exitActivity(true); renderPanelBody(); });
     els.panelBody.querySelectorAll('.hanzi-wall-card').forEach(btn => {
       btn.addEventListener('click', () => {
         const item = HANZI_BANK.find(h => h.char === btn.dataset.char);
@@ -1261,6 +1334,7 @@
           state.learnedChars.push(item.char);
           saveState();
           btn.classList.add('learned');
+          document.getElementById('learned-count').textContent = state.learnedChars.length;
         }
       });
     });
@@ -1376,6 +1450,10 @@
 
   /* ==================== 升班仪式 & 毕业典礼 ==================== */
   function openPromotionModal(target) {
+    if (target === 'graduated' && missingLessons()) return;
+    if (state.xp[state.stage] < 100 && !(state.graduated && target === 'graduated')) return;
+    exitActivity();
+    renderPanelBody();
     SFX.playFanfare();
     spawnParticles(['🎉', '✨', '🌺', '⭐'], 16);
 
@@ -1388,6 +1466,7 @@
       saveState();
       if (target === 'middle') earnBadge('mid_student');
       if (target === 'senior') earnBadge('sen_student');
+      setSpeech(nextInfo.greeting, { speak: false });
 
       exitActivity();
       ui.tab = 'main';
@@ -1426,6 +1505,7 @@
     }
     state.accessory = 'gradcap';
     earnBadge('graduate');
+    setSpeech('毕业啦！快来拍张纪念照吧！', { speak: false });
     saveState();
     renderTopBar();
     renderElephantActor();
@@ -1488,7 +1568,7 @@
       <h2 class="modal-title">📖 小象成长册</h2>
       <div class="evo-strip">${evoHtml}</div>
       <p style="font-size:13px;color:#6f685f;margin:0 0 10px;font-weight:700;">
-        💡 点击上面任意阶段，随时回顾或直接体验【宝宝期 → 中一班 → 大一班】的全部玩法！
+        已升入的班级可以随时回顾。提前试玩不影响成长记录，点顶部返回。
       </p>
       <div style="font-size:14px;font-weight:900;margin-bottom:8px;">🏅 成长勋章（${state.badges.length}/${BADGES.length}）</div>
       <div class="badge-list">${badgeHtml}</div>
@@ -1504,9 +1584,13 @@
     els.modalContent.querySelectorAll('.evo-node').forEach(btn => {
       btn.addEventListener('click', () => {
         const sid = btn.dataset.jump;
+        if (original) state = original;
+        original = null;
         if (!state.unlockedStages.includes(sid)) {
-          state.unlockedStages.push(sid);
+          original = state;
+          state = JSON.parse(JSON.stringify(original));
         }
+        previewButton.hidden = !original;
         state.stage = sid;
         saveState();
         exitActivity();
@@ -1521,6 +1605,7 @@
       });
     });
 
+    document.getElementById('btn-reset-save').hidden = Boolean(original);
     document.getElementById('btn-reset-save').addEventListener('click', () => {
       const btn = document.getElementById('btn-reset-save');
       if (btn.dataset.confirm !== 'yes') {
@@ -1544,6 +1629,8 @@
   /* ==================== 拍照留念（Canvas 合成拍立得 PNG 纪念卡） ==================== */
   function svgToImage(svgString) {
     return new Promise((resolve, reject) => {
+      const size = svgString.includes('800 520') ? [636, 560] : svgString.includes('180 190') ? [190, 200] : [360, 360];
+      svgString = svgString.replace('<svg ', '<svg width="' + size[0] + '" height="' + size[1] + '" ');
       const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const img = new Image();
@@ -1593,7 +1680,7 @@
         ctx.drawImage(f2Img, 460, 355, 190, 200);
       }
 
-      const eleImg = await svgToImage(Art.renderElephant(state.stage, 'happy', state.accessory));
+      const eleImg = await svgToImage(Art.renderElephant(state.stage, ui.mood === 'sleep' ? 'sleep' : 'happy', state.accessory));
       ctx.drawImage(eleImg, 180, 225, 360, 360);
       ctx.restore();
 
@@ -1644,6 +1731,7 @@
 
   /* ==================== 弹窗控制 ==================== */
   function openModal() {
+    document.getElementById('modal-card').scrollTop = 0;
     els.modalBackdrop.classList.remove('hidden');
   }
 
@@ -1670,12 +1758,13 @@
     // 点击小象对话气泡随时重听语音
     els.speechBubble.addEventListener('click', () => {
       SFX.unlock();
-      const text = els.speechText.textContent;
+      const text = els.speechText.textContent.replace(/（[^）]*）/g, '');
       if (text) SFX.speak(text);
     });
 
     // 直接戳一戳小象互动
     els.elephantWrap.addEventListener('click', () => {
+      if (ui.activity && ui.activity !== 'sleep') return;
       if (ui.activity === 'sleep') {
         setSpeech('嘘～小象正在香甜睡觉哦！');
         return;
@@ -1686,9 +1775,22 @@
       spawnParticles(['💖', '✨', '🌸'], 6, 50, 50);
       const lines = STAGES[state.stage].petLines;
       setSpeech(lines[Math.floor(Math.random() * lines.length)]);
-      addRewards({ xp: 4, mood: 5 });
+      addRewards({ mood: 5 });
     });
 
+    previewButton.addEventListener('click', () => {
+      if (!original) return;
+      state = original;
+      original = null;
+      previewButton.hidden = true;
+      exitActivity(true);
+      ui.tab = 'main';
+      renderTopBar();
+      renderStageScene();
+      renderPanelTabs();
+      renderPanelBody();
+      setSpeech(STAGES[state.stage].greeting);
+    });
     els.stageBadge.addEventListener('click', openAlbumModal);
     els.btnAlbum.addEventListener('click', openAlbumModal);
     els.btnCamera.addEventListener('click', openPhotoExport);
@@ -1701,10 +1803,10 @@
       if (state.soundEnabled) {
         SFX.unlock();
         SFX.playClick();
+        if (ui.activity === 'sleep') SFX.playLullaby();
         SFX.speak(els.speechText.textContent);
       } else {
-        SFX.stopSpeak();
-        SFX.stopLullaby();
+        SFX.silence();
       }
     });
 

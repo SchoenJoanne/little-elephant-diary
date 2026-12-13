@@ -125,12 +125,12 @@
 
   // 30 个学龄前常用核心汉字
   const HANZI_BANK = [
-    { char: '日', pinyin: 'rì', word: '太阳', icon: 'sun', hint: '天上暖暖的大太阳' },
+    { char: '日', pinyin: 'rì', word: '日出', icon: 'sun', hint: '天上暖暖的大太阳' },
     { char: '月', pinyin: 'yuè', word: '月亮', icon: 'moon', hint: '晚上弯弯的小月亮' },
     { char: '水', pinyin: 'shuǐ', word: '清水', icon: 'water', hint: '哗啦啦的小水滴' },
     { char: '火', pinyin: 'huǒ', word: '火苗', icon: 'fire', hint: '红彤彤的小火苗' },
     { char: '山', pinyin: 'shān', word: '高山', icon: 'mountain', hint: '高高大大的青山' },
-    { char: '木', pinyin: 'mù', word: '大树', icon: 'tree', hint: '绿油油的大树木' },
+    { char: '木', pinyin: 'mù', word: '树木', icon: 'tree', hint: '绿油油的大树木' },
     { char: '花', pinyin: 'huā', word: '鲜花', icon: 'flower', hint: '香喷喷的小花朵' },
     { char: '草', pinyin: 'cǎo', word: '小草', icon: 'grass', hint: '地上绿绿的小草' },
     { char: '鸟', pinyin: 'niǎo', word: '小鸟', icon: 'bird', hint: '叽叽喳喳的小蓝鸟' },
@@ -140,18 +140,18 @@
     { char: '猫', pinyin: 'māo', word: '小猫', icon: 'cat', hint: '喵喵叫的可爱小猫' },
     { char: '狗', pinyin: 'gǒu', word: '小狗', icon: 'dog', hint: '汪汪叫的忠诚小狗' },
     { char: '人', pinyin: 'rén', word: '大人', icon: 'person', hint: '开心微笑的小朋友' },
-    { char: '大', pinyin: 'dà', word: '大小', icon: 'big', hint: '圆圆大大的气球' },
-    { char: '小', pinyin: 'xiǎo', word: '小小', icon: 'small', hint: '迷你可爱的小圆球' },
+    { char: '大', pinyin: 'dà', word: '大球', icon: 'big', hint: '圆圆大大的气球' },
+    { char: '小', pinyin: 'xiǎo', word: '小球', icon: 'small', hint: '迷你可爱的小圆球' },
     { char: '手', pinyin: 'shǒu', word: '小手', icon: 'hand', hint: '拍拍手、挥挥小手' },
-    { char: '口', pinyin: 'kǒu', word: '嘴巴', icon: 'mouth', hint: '爱唱歌的小嘴巴' },
-    { char: '目', pinyin: 'mù', word: '眼睛', icon: 'eye', hint: '亮晶晶的大眼睛' },
+    { char: '口', pinyin: 'kǒu', word: '开口', icon: 'mouth', hint: '爱唱歌的小嘴巴' },
+    { char: '目', pinyin: 'mù', word: '目光', icon: 'eye', hint: '亮晶晶的大眼睛' },
     { char: '耳', pinyin: 'ěr', word: '耳朵', icon: 'ear', hint: '认真听故事的小耳朵' },
     { char: '天', pinyin: 'tiān', word: '蓝天', icon: 'sky', hint: '蓝蓝高高的天空' },
     { char: '云', pinyin: 'yún', word: '白云', icon: 'cloud', hint: '软绵绵的棉花白云' },
     { char: '雨', pinyin: 'yǔ', word: '下雨', icon: 'rain', hint: '滴答滴答的小雨滴' },
     { char: '星', pinyin: 'xīng', word: '星星', icon: 'star', hint: '一闪一闪亮晶晶' },
     { char: '果', pinyin: 'guǒ', word: '苹果', icon: 'fruit', hint: '红彤彤的甜苹果' },
-    { char: '书', pinyin: 'shū', word: '绘本', icon: 'book', hint: '翻开读故事的绘本书' },
+    { char: '书', pinyin: 'shū', word: '图书', icon: 'book', hint: '翻开读故事的绘本书' },
     { char: '画', pinyin: 'huà', word: '画画', icon: 'paint', hint: '五颜六色的画板' },
     { char: '爱', pinyin: 'ài', word: '爱心', icon: 'love', hint: '甜甜暖暖的大爱心' },
     { char: '家', pinyin: 'jiā', word: '回家', icon: 'home', hint: '温暖幸福的小房子' }
@@ -160,7 +160,7 @@
   const MATH_EMOJIS = ['🍎', '🍓', '⭐', '🎈', '🍌', '🍪', '🌸', '🧁'];
 
   const BADGES = [
-    { id: 'milk_master', icon: '🍼', name: '干奶小能手', desc: '给宝宝喝完 1 瓶奶' },
+    { id: 'milk_master', icon: '🍼', name: '喝奶小能手', desc: '给宝宝喝完 1 瓶奶' },
     { id: 'bubble_clean', icon: '🛁', name: '香喷喷宝宝', desc: '洗完 1 次泡泡澡' },
     { id: 'mid_student', icon: '🎒', name: '中一班之星', desc: '成功升入中一班' },
     { id: 'best_friend', icon: '🤝', name: '人气小伙伴', desc: '和好朋友玩耍互动' },
@@ -251,7 +251,7 @@
 
     const spoken = mode === 'pic_to_char'
       ? `${target.word}的${target.char}，哪一个是${target.char}字呀？`
-      : `请找出${target.char}，${target.word}的${target.char}对应的图片吧！`;
+      : `${target.word}的${target.char}，请选出对应的图片吧！`;
 
     return {
       mode,

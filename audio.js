@@ -7,7 +7,8 @@
   const SoundEngine = {
     enabled: true,
     ctx: null,
-    lullabyTimer: null,
+    notes: new Set(),
+    melody: new Set(),
     zhVoice: null,
     unlocked: false,
     onSpeakStateChange: null,
@@ -20,7 +21,7 @@
         const zhList = voices.filter(v => /^zh[-_]?CN/i.test(v.lang) || /^zh/i.test(v.lang));
         // 优先挑选自然甜美的中文女声（适配 iOS/macOS/Edge/Chrome）
         const preferred = zhList.find(v => /Tingting|Ting-Ting|Xiaoxiao|Mei-Jia|Sinji|Google 普通话|Microsoft Xiaoxiao/i.test(v.name));
-        this.zhVoice = preferred || zhList[0] || null;
+        this.zhVoice = zhList.find(v => /^zh[-_]CN/i.test(v.lang) && /Ting|Xiaoxiao|普通话/i.test(v.name)) || zhList.find(v => /^zh[-_]CN/i.test(v.lang)) || preferred || zhList[0] || null;
       };
       pick();
       if ('onvoiceschanged' in window.speechSynthesis) {
@@ -64,8 +65,11 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
+      this.notes.add(osc);
+      osc.onended = () => { this.notes.delete(osc); this.melody.delete(osc); };
       osc.start(now);
       osc.stop(now + duration + 0.02);
+      return osc;
     },
 
     playPop(pitchOffset = 0) {
@@ -132,16 +136,22 @@
       ];
       let offset = 0;
       melody.forEach(([freq, dur]) => {
-        this.tone(freq * 2, dur * 0.92, 'sine', 0.085, offset);
+        const note = this.tone(freq * 2, dur * 0.92, 'sine', 0.085, offset);
+        if (note) this.melody.add(note);
         offset += dur;
       });
     },
 
     stopLullaby() {
-      if (this.lullabyTimer) {
-        clearTimeout(this.lullabyTimer);
-        this.lullabyTimer = null;
-      }
+      for (const note of this.melody) note.stop();
+      this.melody.clear();
+    },
+
+    silence() {
+      this.stopSpeak();
+      for (const note of this.notes) note.stop();
+      this.notes.clear();
+      this.melody.clear();
     },
 
     /**
@@ -153,7 +163,7 @@
         .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
         .replace(/[【】「」\[\]★☆➜]/g, ' ')
         .replace(/\(\s*当前.*?\)/g, '')
-        .replace(/(\d+)\s*\/\s*(\d+)/g, '$2题里的第$1')
+        .replace(/第\s*(\d+)\s*\/\s*(\d+)\s*轮/g, '第$1轮，共$2轮')
         .replace(/\s+/g, ' ')
         .trim();
     },

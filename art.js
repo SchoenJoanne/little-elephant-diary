@@ -543,7 +543,7 @@
         <clipPath id="bottleClip">
           <rect x="21" y="36" width="38" height="62" rx="11"/>
         </clipPath>
-        <g clip-path="url(#bottleClip)">
+        <g opacity="${p ? 1 : 0}" clip-path="url(#bottleClip)">
           <rect x="20" y="${milkY}" width="40" height="${milkH + 10}" fill="#FFF9E0"/>
           <ellipse cx="40" cy="${milkY}" rx="20" ry="4" fill="#FFFFFF"/>
         </g>

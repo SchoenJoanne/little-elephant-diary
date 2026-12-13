@@ -1594,3 +1594,144 @@ html, body {
   .action-card-ico { font-size: 28px; }
   .action-card-title { font-size: 15px; }
 }
+
+/* 舞台按自己的可用空间排版，避免横屏工具栏和试玩条挤掉按钮 */
+[hidden] {display:none!important}
+#leave-preview {flex:none;border:none;background:#ffe4aa;color:#634622;font:700 14px/34px var(--font-ui);cursor:pointer}
+.stage-section {container-type:size;min-width:0}
+.stage-interactive-layer.active-overlay {pointer-events:none}
+.stage-actors {padding:68px 4px 40px}
+.elephant-wrap,.friend-actor {max-height:100%;min-width:0}
+.stage-section[data-game=hide] .stage-actors {visibility:hidden}
+.hide-spots-grid {inset:72px 10px 40px;grid-template-rows:repeat(2,minmax(0,1fr));gap:10px;align-items:center;max-width:410px;margin:auto;max-height:270px}
+.hide-spot-btn {height:100%;max-height:115px;width:100%;max-width:155px;min-height:0;padding:0;gap:1px}
+.peek-ear {top:-6px;right:5px;font-size:20px}
+.bath-bubble {translate:-50% -50%}
+.milk-stage-widget {right:4%}
+.blocks-tower-stage {right:3%;max-height:calc(100% - 110px)}
+.block-piece {min-height:0}
+.stage-section[data-game=blocks] .stage-actors {padding-right:105px}
+.stage-section[data-game=milk] .stage-actors {padding-right:84px}
+@container (max-width:590px) {
+  .stage-banner {display:none}
+  .speech-bubble {left:10px;right:10px;max-width:none;justify-content:center;font-size:13px;top:6px;padding:5px 9px}
+}
+@container (max-height:280px) {
+  .stage-hint-bar {display:none}
+  .stage-actors {padding-top:60px;padding-bottom:10px}
+  .hide-spots-grid {inset:66px 10px 10px}
+  .hide-spot-btn span:not(.peek-ear):first-of-type,.hide-spot-btn .peek-ear+span {font-size:26px!important}
+  .milk-stage-widget,.blocks-tower-stage {bottom:10px}
+  .blocks-tower-stage {max-height:calc(100% - 76px)}
+}
+@container (max-height:210px) {
+  .hide-spot-btn {flex-direction:row;font-size:12px}
+  .milk-bottle-btn svg {height:66px}
+}
+@media (max-width: 480px), (max-height: 540px) {
+  .panel-tabs {gap:4px;padding:6px}
+  .tab-btn {font-size:clamp(12px,3.5vw,14px);padding:6px 2px;min-height:40px;flex:1 1 auto}
+  .modal-card {padding:12px 9px}
+  .modal-title {padding-inline:27px;font-size:17px}
+  .evo-strip {grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:6px 0}
+  .evo-arrow {display:none}
+  .evo-thumb {width:56px;height:56px}
+  .evo-node {padding:4px 0}
+  .quiz-options {grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .quiz-opt-btn {padding:4px 0;font-size:20px}
+  .quiz-opt-svg {width:40px;height:40px}
+  .chalk-equation {font-size:21px}
+  .math-visual-box {flex-wrap:nowrap;gap:4px;font-size:18px;padding:4px}
+  .mini-game-card {padding:9px}
+  .panel-body {padding:8px}
+  .chalkboard-box {padding:8px;margin-bottom:8px}
+  .mini-header {margin-bottom:5px}
+  .stat-chip {padding:2px 4px}
+  .stage-pill-wrap:has(.promote-btn:not(.hidden)) .stage-text-col {display:none}
+  .stage-pill-wrap:has(.promote-btn:not(.hidden)) .stage-badge {padding:4px}
+  .promote-btn {padding:6px;font-size:12px}
+  .icon-btn {padding:0}
+}
+@media (max-width:360px){
+  .stage-pill-wrap:has(.promote-btn:not(.hidden)) .xp-label {display:none}
+  .top-actions {gap:4px}
+  .badge-list {grid-template-columns:repeat(2,1fr)}
+}
+@media (orientation:landscape) and (min-width: 500px) and (max-height: 700px), (orientation:landscape) and (min-width:700px) and (max-width:899px) {
+  .main-layout {flex-direction:row}
+  .stage-section {flex:1 1 50%;min-height:0;height:100%}
+  .control-section {flex:0 0 49%;min-width:0;height:100%;border-left:2px solid #ecdcc4;border-top:none}
+  .top-bar {flex-wrap:nowrap;gap:4px;padding:4px 7px}
+  .stats-group {order:2;flex:1 1 auto;justify-content:center;gap:3px}
+  .top-actions {order:3;gap:4px}
+  .stat-track {width:28px}
+  .icon-btn {width:36px;height:36px}
+  .tab-btn {font-size:12px;padding-inline:2px}
+  .action-card {padding:9px 4px}
+  .action-card-ico {font-size:25px}
+}
+@media (orientation:landscape) and (max-width:650px) {
+  .stat-track {width:19px}
+  .stat-chip {gap:1px;padding:2px}
+  .xp-bar-track {width:34px}
+  .stage-badge {padding:4px;gap:2px}
+  .stage-icon {font-size:16px}
+  .tab-btn {white-space:normal;flex:1 1 0}
+}
+@media (min-width:700px) and (max-width:899px) and (orientation:portrait) {
+  .top-bar {padding-inline:8px}
+  .stat-track {width:32px}
+  .xp-bar-track {width:64px}
+  .stage-pill-wrap {flex:none}
+}
+@media (max-height:360px) and (orientation:landscape) {
+  .lesson-progress,.lesson-feedback:empty {display:none}
+  .mini-header {margin-bottom:1px}
+  .mini-title {font-size:14px}
+  .hanzi-pic-large {width:44px;height:44px}
+  .hanzi-big {font-size:34px}
+  .chalkboard-box {padding:4px;margin-bottom:4px;border-width:3px}
+  .chalk-prompt {font-size:12px;margin-bottom:0}
+  .quiz-opt-svg {width:30px;height:30px}
+  .math-visual-box {margin-top:1px;font-size:15px}
+  .panel-body {padding:4px}
+}
+@media (max-width:340px) {
+  .hanzi-pic-large {width:48px;height:48px}
+  .hanzi-big {font-size:36px}
+  .lesson-progress {display:none}
+}
+.friend-actor svg {min-height:0}
+.friend-actor {cursor:default}
+.promote-btn {white-space:nowrap}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;transition:none!important}
+}
+/* 小屏课堂给题目、图片和四个答案留出一屏空间 */
+.control-section {container-type:size}
+@container (max-height:390px) {
+  .mini-game-card:has(.quiz-options) {padding:5px 7px}
+  .mini-game-card:has(.quiz-options) .mini-header {margin-bottom:3px}
+  .lesson-progress,.lesson-feedback:empty {display:none}
+  .chalkboard-box {padding:4px 6px;border-width:3px;margin-bottom:5px}
+  .chalk-prompt {font-size:12px;margin-bottom:0;line-height:1.2}
+  .chalk-equation {font-size:18px}
+  .math-visual-box {margin-top:2px;padding:2px;font-size:16px;line-height:1.05}
+  .math-group {max-width:none;gap:1px}
+  .quiz-options {grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .quiz-opt-btn {padding:2px;min-height:45px}
+  .quiz-opt-svg {width:32px;height:32px}
+  .hanzi-pic-large {width:40px;height:40px}
+  .hanzi-big {font-size:31px}
+  .hanzi-pinyin {font-size:13px}
+  .panel-body:has(.quiz-options) {padding:4px}
+}
+@media (max-width:480px) {
+  .stage-pill-wrap:has(.promote-btn:not(.hidden)) .stage-text-col {display:flex}
+  .stage-pill-wrap:has(.promote-btn:not(.hidden)) :is(.xp-label,.xp-bar-track) {display:none}
+  .stage-pill-wrap:has(.promote-btn:not(.hidden)) .stage-name {font-size:12px}
+  .stage-pill-wrap:has(.promote-btn:not(.hidden)) .stage-icon {display:none}
+}
+@media (max-height:540px) and (orientation:landscape) {
+  .photo-preview-img {width:auto;max-height:48dvh;margin:auto}
+}
